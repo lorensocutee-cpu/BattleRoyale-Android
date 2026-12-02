@@ -1,0 +1,30 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Build debug APK with Godot CI image
+        run: |
+          mkdir -p build
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --path . --export-debug "Android" build/IslandDash-debug.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: IslandDash-Android-debug
+          path: build/IslandDash-debug.apk
+          if-no-files-found: error
+          retention-days: 14
