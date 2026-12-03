@@ -7,19 +7,27 @@ on:
 
 jobs:
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    container:
+      image: barichello/godot-ci:4.4.1
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
+        with:
+          lfs: true
 
-      - name: Build debug APK with Godot CI image
+      - name: Prepare Godot Android export environment
         run: |
+          mkdir -p ~/.config ~/.local/share/godot/export_templates
+          if [ -d /root/.config/godot ]; then cp -a /root/.config/godot ~/.config/; fi
+          if [ -d /root/.local/share/godot/export_templates/4.4.1.stable ]; then cp -a /root/.local/share/godot/export_templates/4.4.1.stable ~/.local/share/godot/export_templates/; fi
           mkdir -p build
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --path . --export-debug "Android" build/IslandDash-debug.apk
+
+      - name: Import project resources
+        run: godot --headless --editor --path . --quit
+
+      - name: Build debug APK
+        run: godot --headless --verbose --path . --export-debug "Android" build/IslandDash-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
