@@ -16,26 +16,40 @@ jobs:
         with:
           lfs: true
 
-      - name: Prepare Android export environment
+      - name: Install Java and configure Android export
         run: |
           set -eux
-          mkdir -p "$HOME/.config/godot" "$HOME/.local/share/godot/export_templates" build
+          apt-get update
+          apt-get install -y openjdk-17-jdk unzip wget
+          export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+          echo "JAVA_HOME=$JAVA_HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          mkdir -p "$HOME/.config/godot" "$HOME/.local/share/godot/export_templates/4.4.1.stable" build
           if [ ! -f "$HOME/debug.keystore" ]; then
             keytool -genkeypair -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
-          echo "HOME=$HOME"
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls -la "$HOME/debug.keystore"
-          ls -la "$HOME/.local/share/godot/export_templates" || true
-          ls -la /root/.local/share/godot/export_templates || true
+          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O /tmp/godot-templates.tpz
+          mkdir -p /tmp/godot-templates
+          unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
+          cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF
           yes | "$ANDROID_HOME/cmdline-tools/cmdline-tools/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/cmdline-tools/bin/sdkmanager" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          ls -lh "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
 
       - name: Import project resources
         run: godot --headless --editor --path . --quit
 
       - name: Build debug APK
         run: godot --headless --verbose --path . --export-debug "Android" build/IslandDash-debug.apk
+
+      - name: Verify APK
+        run: test -s build/IslandDash-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
