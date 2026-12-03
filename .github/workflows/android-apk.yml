@@ -16,12 +16,20 @@ jobs:
         with:
           lfs: true
 
-      - name: Prepare Godot Android export environment
+      - name: Prepare Android export environment
         run: |
-          mkdir -p ~/.config ~/.local/share/godot/export_templates
-          if [ -d /root/.config/godot ]; then cp -a /root/.config/godot ~/.config/; fi
-          if [ -d /root/.local/share/godot/export_templates/4.4.1.stable ]; then cp -a /root/.local/share/godot/export_templates/4.4.1.stable ~/.local/share/godot/export_templates/; fi
-          mkdir -p build
+          set -eux
+          mkdir -p "$HOME/.config/godot" "$HOME/.local/share/godot/export_templates" build
+          if [ ! -f "$HOME/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          echo "HOME=$HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls -la "$HOME/debug.keystore"
+          ls -la "$HOME/.local/share/godot/export_templates" || true
+          ls -la /root/.local/share/godot/export_templates || true
+          yes | "$ANDROID_HOME/cmdline-tools/cmdline-tools/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/cmdline-tools/bin/sdkmanager" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
 
       - name: Import project resources
         run: godot --headless --editor --path . --quit
